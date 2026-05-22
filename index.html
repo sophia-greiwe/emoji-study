@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Emoji Sonification Study</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght=400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #f5f4f0;
+    --card: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6b6b6b;
+    --border: #e0ddd6;
+    --accent: #2a2a2a;
+    --highlight: #e8f4e8;
+    --highlight-border: #4a9a4a;
+    --btn: #1a1a1a;
+    --btn-text: #ffffff;
+    --btn-hover: #333333;
+    --play-bg: #f0ede6;
+    --play-active: #d4edda;
+    --radius: 10px;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 700px;
+  }
+
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 40px;
+  }
+
+  .label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  h1 {
+    font-size: 22px;
+    font-weight: 500;
+    line-height: 1.3;
+    margin-bottom: 16px;
+  }
+
+  h2 {
+    font-size: 17px;
+    font-weight: 500;
+    margin-bottom: 20px;
+    line-height: 1.4;
+  }
+
+  p {
+    font-size: 15px;
+    color: var(--muted);
+    line-height: 1.7;
+    margin-bottom: 12px;
+  }
+
+  .progress-bar {
+    width: 100%;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-bottom: 32px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    transition: width 0.4s ease;
+  }
+
+  .trial-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 28px;
+  }
+
+  .trial-counter {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .play-btn {
+    width: 100%;
+    padding: 14px 20px;
+    background: var(--play-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-family: var(--sans);
+    font-size: 14px;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: background 0.15s, border-color 0.15s;
+    margin-bottom: 24px;
+  }
+
+  .play-btn:hover { background: #ebe8e0; border-color: #ccc; }
+
+  .play-btn.played {
+    background: var(--play-active);
+    border-color: var(--highlight-border);
+  }
+
+  .play-btn.playing {
+    background: #fff8e1;
+    border-color: #f0c040;
+  }
+
+  .play-icon {
+    width: 28px;
+    height: 28px;
+    background: var(--accent);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .play-icon svg { fill: white; }
+
+  .play-btn.played .play-icon { background: var(--highlight-border); }
+  .play-btn.playing .play-icon { background: #e0a800; }
+
+  .section-divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 24px 0;
+  }
+
+  .question-label {
+    font-size: 15px;
+    font-weight: 500;
+    margin-bottom: 4px;
+    line-height: 1.4;
+  }
+
+  .question-desc {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+
+  .likert-container {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    margin-bottom: 24px;
+  }
+
+  .likert-row-block {
+    padding-bottom: 8px;
+  }
+
+  .likert-scale {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 6px;
+    background: var(--play-bg);
+    padding: 12px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    transition: opacity 0.2s ease;
+  }
+
+  .likert-scale.disabled {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  .cannot-tell-container {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .cannot-tell-container label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .cannot-tell-container input {
+    accent-color: var(--accent);
+    cursor: pointer;
+    width: 14px;
+    height: 14px;
+  }
+
+  .likert-label {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--muted);
+    width: 110px;
+  }
+  .likert-label.right { text-align: right; }
+
+  .likert-options {
+    display: flex;
+    justify-content: space-between;
+    flex: 1;
+    padding: 0 10px;
+  }
+
+  .likert-option {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text);
+  }
+
+  .likert-option input {
+    accent-color: var(--accent);
+    cursor: pointer;
+    width: 16px;
+    height: 16px;
+  }
+
+  .posttest-radio-group {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 16px 0 28px 0;
+  }
+
+  .posttest-radio-label {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 14px;
+    cursor: pointer;
+    line-height: 1.4;
+  }
+
+  .posttest-radio-label input {
+    margin-top: 3px;
+    accent-color: var(--accent);
+  }
+
+  .optional-textbox-group {
+    margin-bottom: 32px;
+  }
+
+  .optional-textbox-group label {
+    display: block;
+    font-size: 14px;
+    font-weight: 500;
+    margin-bottom: 8px;
+  }
+
+  .optional-textbox-group textarea {
+    width: 100%;
+    height: 90px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-family: var(--sans);
+    font-size: 14px;
+    background: var(--card);
+    color: var(--text);
+    resize: none;
+    outline: none;
+  }
+
+  .optional-textbox-group textarea:focus { border-color: var(--accent); }
+
+  .btn {
+    width: 100%;
+    padding: 14px 20px;
+    background: var(--btn);
+    color: var(--btn-text);
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+    font-family: var(--sans);
+    font-size: 15px;
+    font-weight: 500;
+    transition: background 0.15s;
+  }
+
+  .btn:hover { background: var(--btn-hover); }
+
+  .field-group { margin-bottom: 20px; }
+
+  .field-group label {
+    display: block;
+    font-size: 14px;
+    font-weight: 500;
+    margin-bottom: 8px;
+  }
+
+  .field-group input, .field-group select {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-family: var(--sans);
+    font-size: 14px;
+    background: var(--card);
+    color: var(--text);
+    outline: none;
+  }
+
+  .field-group input:focus, .field-group select:focus { border-color: var(--accent); }
+
+  .end-icon {
+    font-size: 32px;
+    margin-bottom: 16px;
+  }
+
+  .error-msg {
+    font-size: 13px;
+    color: #cc3333;
+    margin-bottom: 16px;
+    display: none;
+  }
+
+  .audio-status {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 16px;
+    min-height: 16px;
+  }
+
+  .step-dots {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 28px;
+  }
+
+  .step-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--border);
+  }
+
+  .step-dot.active { background: var(--accent); }
+  .step-dot.done { background: #4a9a4a; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="screen active" id="screen-intro">
+    <div class="card">
+      <h1>Emoji Sonification Study</h1>
+      <p>This study investigates how audio cues affect the interpretation of text messages that use emoji. The main motivation for this is enhancing screen readers for visually impaired people, so you will first not see the messages.</p>
+      <p>You will hear short audio clips. For each clip, you will answer questions about what emotion you heard and how you interpreted the message.</p>
+      <p>The study takes approximately 15 minutes. Please use headphones or make sure your volume is turned up before starting. <strong>Do not refresh or close the browser window until you download your data file.</strong></p>
+      <br>
+      <button class="btn" onclick="showDemographics()">Start →</button>
+    </div>
+  </div>
+
+  <div class="screen" id="screen-demographics">
+    <div class="card">
+      <div class="label">Background</div>
+      <h2>A few quick questions before we begin</h2>
+
+      <div class="field-group">
+        <label>Age</label>
+        <input type="number" id="demo-age" min="16" max="99" placeholder="e.g. 23">
+      </div>
+
+      <div class="field-group">
+        <label>Gender</label>
+        <select id="demo-gender">
+          <option value="">Select...</option>
+          <option>Female</option>
+          <option>Male</option>
+          <option>Non-binary / third gender</option>
+          <option>Prefer not to say</option>
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label>How often do you use emoji in text messages?</label>
+        <select id="demo-emoji">
+          <option value="">Select...</option>
+          <option>Multiple times a day</option>
+          <option>Once a day</option>
+          <option>A few times a week</option>
+          <option>Rarely</option>
+          <option>Never</option>
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label>Native language</label>
+        <input type="text" id="demo-language" placeholder="e.g. English" value="English">
+      </div>
+
+      <div class="error-msg" id="demo-error">Please fill in all fields.</div>
+      <button class="btn" onclick="startStudy()">Continue →</button>
+    </div>
+  </div>
+
+  <div class="screen" id="screen-trial">
+    <div class="progress-bar">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+    <div class="card">
+      <div class="trial-header">
+        <span class="trial-counter" id="trial-counter">Trial 1 of 24</span>
+      </div>
+
+      <div class="step-dots" id="step-dots"></div>
+
+      <div id="step-audio-block">
+        <div class="question-label" id="audio-instruction-label">Listen to the audio clip:</div>
+        <button class="play-btn" id="play-btn" onclick="executePlayback()">
+          <span class="play-icon">
+            <svg width="10" height="12" viewBox="0 0 10 12"><polygon points="0,0 10,6 0,12"/></svg>
+          </span>
+          <span id="play-label">Play audio</span>
+        </button>
+        <div class="audio-status" id="audio-status"></div>
+
+        <div id="step-questions-block" style="display:none">
+          <hr class="section-divider">
+          <p style="font-size:14px; margin-bottom:18px; font-weight:500;">
+            Based on how the screen reader read this message, what do you think the sender wanted to convey?
+          </p>
+
+          <div class="likert-container" id="matrix-container"></div>
+
+          <div class="optional-textbox-group">
+            <label for="qualitative-comment">Other comments (Optional)</label>
+            <textarea id="qualitative-comment"></textarea>
+          </div>
+
+          <div class="error-msg" id="trial-error">Please rate all 3 dimensions or check "I cannot tell" before moving to the next trial.</div>
+          <button class="btn" onclick="submitTrialData()">Next Trial →</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- <div class="screen" id="screen-posttest">
+    <div class="card">
+      <div class="label">Part 2: Final Feedback</div>
+      <h1 style="margin-bottom:20px;">System Overview Comparison</h1>
+
+      <p style="font-size:14px; margin-bottom:16px;">
+        This study explores screen readers showing emotion in text messages, with a focus on ambiguous sentences. The complete message set was:<br>
+        Happy birthday! 🙂<br>
+        Finally friday! 🙂<br>
+        Thank you for your help today! 🙂<br>
+        Oh great, the WiFi is down again. 🙂<br>
+        Oh great, another Monday. 🙂<br>
+        Wonderful, my alarm didn't go off. 🙂<br>
+        No worries, it's fine. 🙂<br>
+        Thanks for the feedback. 🙂<br>
+        Whatever you think is best. 🙂<br>
+        <br>
+        During this study, you evaluated three different configurations for reading text messages containing emojis:
+      </p>
+
+      <div style="background: var(--play-bg); border-radius:8px; padding:18px; border:1px solid var(--border); margin-bottom:24px; font-size:13.5px; line-height:1.6;">
+        • <strong>Configuration A:</strong> Reads the text message in a standard flat voice, followed by a literal reading of the emoji text (e.g., <i>"slightly smiling face"</i>).<br>
+        • <strong>Configuration B:</strong> The sentence is read emotionally (short sound + prosodic voice), and the emotion is based on the emoji (e.g., "Oh great, the WiFi is down again. 🙂" is read with a happy voice).<br>
+        • <strong>Configuration C:</strong> The sentence is read emotionally (short sound + prosodic voice), and the emotion is based on the whole text (e.g., "Oh great, the WiFi is down again. 🙂" is read with an annoyed/sarcastic voice).
+      </div>
+
+      <div class="question-label">1. Overall, did you prefer a specific configuration, or did your preference change depending on the sentence?</div>
+      <div class="posttest-radio-group">
+        <label class="posttest-radio-label"><input type="radio" name="posttest-pref" value="A"> I consistently preferred Configuration A</label>
+        <label class="posttest-radio-label"><input type="radio" name="posttest-pref" value="B"> I consistently preferred Configuration B</label>
+        <label class="posttest-radio-label"><input type="radio" name="posttest-pref" value="C"> I consistently preferred Configuration C</label>
+        <label class="posttest-radio-label"><input type="radio" name="posttest-pref" value="Depends"> My preference changed depending on the specific sentence/message</label>
+        <label class="posttest-radio-label"><input type="radio" name="posttest-pref" value="None"> No clear favorite / I did not notice a meaningful difference</label>
+      </div>
+
+      <div class="optional-textbox-group">
+        <label for="posttest-why">2. Please explain the "why" behind your selection above. What did you find helpful, pleasant, or frustrating about these options?</label>
+        <textarea id="posttest-why" placeholder="Your reasons, observations, or general impressions..."></textarea>
+      </div>
+
+      <div class="optional-textbox-group" style="margin-bottom:32px;">
+        <label for="posttest-sentences">3. If your preference changed depending on the sentence, could you specify which sentences or types of messages worked better with one version versus another?</label>
+        <textarea id="posttest-sentences"></textarea>
+      </div>
+
+      <div class="error-msg" id="posttest-error" style="margin-bottom:16px;">Please choose an option for question 1 before continuing.</div>
+      <button class="btn" onclick="submitPostTest()">Finish and Complete →</button>
+    </div>
+  </div> -->
+
+  <div class="screen" id="screen-posttest">
+    <div class="card">
+      <div class="label">Part 2: Final Feedback</div>
+      <h1 style="margin-bottom:20px;">System Preferences & Trust</h1>
+
+      <p style="font-size:14px; margin-bottom:16px;">
+        During this study, you evaluated three different configurations for reading text messages containing emojis:
+      </p>
+
+      <div style="background: var(--play-bg); border-radius:8px; padding:18px; border:1px solid var(--border); margin-bottom:24px; font-size:13.5px; line-height:1.6;">
+        • <strong>Configuration A:</strong> Reads the text message in a standard flat voice, followed by a literal reading of the emoji text (e.g., <i>"smiling face"</i>).<br>
+        • <strong>Configuration B:</strong> The sentence is preceded by a short, non-verbal vocal sound burst, while the spoken sentence itself remains in a standard reading voice.<br>
+        • <strong>Configuration C:</strong> The sentence is preceded by a short, non-verbal vocal sound burst, and the spoken sentence dynamically adjusts its vocal tone based on the context.
+      </div>
+
+      <!-- LIST OF EXPERIMENT SENTENCES & CONFIGURATION EXAMPLES -->
+      <div style="background: var(--card-bg); border-radius:8px; padding:18px; border:1px solid var(--border); margin-bottom:24px; font-size:13.5px; line-height:1.6;">
+        <strong style="display:block; margin-bottom:8px; font-size:14px;">Study Content Review</strong>
+        <p style="font-size:13px; margin-bottom:10px; color:var(--text-muted);">
+          The full list of 8 sentences you heard evaluated under these configurations:
+        </p>
+        <ol style="margin-left: 20px; margin-bottom: 16px; font-size:13px;">
+          <li>Happy birthday! 🙂</li>
+          <li>Finally Friday! 🙂</li>
+          <li>Thank you for your help today! 🙂</li>
+          <li>Oh great, the WiFi is down again. 🙂</li>
+          <li>Oh great, another Monday. 🙂</li>
+          <li>Wonderful, my alarm didn't go off. 🙂</li>
+          <li>No worries, it's fine. 🙂</li>
+          <li>Thanks for the feedback. 🙂</li>
+          <li>Whatever you think is best. 🙂</li>
+        </ol>
+
+        <strong style="display:block; margin-bottom:6px; font-size:13.5px;">A Closer Look: Configuration Speech Layouts</strong>
+        <div style="font-size:12.5px; background:var(--bg); padding:10px; border-radius:6px; border:1px solid var(--border);">
+          Given a text message like: <i>"Oh great, another Monday. 🙂"</i><br><br>
+          • <strong>Configuration A would say:</strong> [Flat Voice] "Oh great, another Monday. Slightly smiling face."<br>
+          • <strong>Configuration B would say:</strong> [Chuckling Burst] -> [Happy Voice] "Oh great, another Monday."<br>
+          • <strong>Configuration C would say:</strong> [Sigh Sound Burst] -> [Sarcastic/Annoyed Voice] "Oh great, another monday."
+        </div>
+      </div>
+
+      <!-- Q1: Overall Preference -->
+      <div class="question-label">1. Overall, did you prefer a specific configuration, or did your preference change depending on the sentence?</div>
+      <div class="posttest-radio-group">
+        <label class="posttest-radio-label"><input type="radio" name="posttest-pref" value="A"> I consistently preferred Configuration A</label>
+        <label class="posttest-radio-label"><input type="radio" name="posttest-pref" value="B"> I consistently preferred Configuration B</label>
+        <label class="posttest-radio-label"><input type="radio" name="posttest-pref" value="C"> I consistently preferred Configuration C</label>
+        <label class="posttest-radio-label"><input type="radio" name="posttest-pref" value="Depends"> My preference changed depending on the specific sentence/message</label>
+        <label class="posttest-radio-label"><input type="radio" name="posttest-pref" value="None"> No clear favorite / I did not notice a meaningful difference</label>
+      </div>
+
+      <!-- NEW Q2: Context Misinterpretation Likert Scale -->
+      <div class="question-label">2. Trust vs. Control Trade-off</div>
+      <div class="question-desc" style="margin-bottom: 12px;">
+        Configuration C uses the context of the sentence to guess the sender's tone. If an AI or system occasionally misinterprets the message, it might read a normal sentence in a highly annoyed or sarcastic voice by mistake.
+        <br><br>
+        <strong>Rate your agreement with the following statement:</strong>
+        <br>
+        <i>"I would prefer the system strictly stick to the sender's explicit emoji (Configuration A/B), rather than risking an intelligent system (Configuration C) misinterpreting the text context."</i>
+      </div>
+
+      <div class="likert-scale" style="margin-bottom: 32px;">
+        <div class="likert-label">Strongly Disagree<br><span style="font-size:10px; font-weight:normal;">(I accept occasional AI mistakes)</span></div>
+        <div class="likert-options">
+          <label class="likert-option"><input type="radio" name="posttest-trust-scale" value="1">1</label>
+          <label class="likert-option"><input type="radio" name="posttest-trust-scale" value="2">2</label>
+          <label class="likert-option"><input type="radio" name="posttest-trust-scale" value="3">3</label>
+          <label class="likert-option"><input type="radio" name="posttest-trust-scale" value="4">4</label>
+          <label class="likert-option"><input type="radio" name="posttest-trust-scale" value="5">5</label>
+          <label class="likert-option"><input type="radio" name="posttest-trust-scale" value="6">6</label>
+          <label class="likert-option"><input type="radio" name="posttest-trust-scale" value="7">7</label>
+        </div>
+        <div class="likert-label right">Strongly Agree<br><span style="font-size:10px; font-weight:normal;">(Never risk misinterpretation)</span></div>
+      </div>
+
+      <!-- Open Text Feedback -->
+      <div class="optional-textbox-group">
+        <label for="posttest-why">3. Please explain the "why" behind your selections above. What did you find helpful, pleasant, or frustrating about these options?</label>
+        <textarea id="posttest-why" placeholder="Your reasons, observations, or general impressions regarding preference and system mistakes..."></textarea>
+      </div>
+
+      <div class="optional-textbox-group" style="margin-bottom:32px;">
+        <label for="posttest-sentences">4. If your preference changed depending on the sentence, could you specify which sentences or types of messages worked better with one version versus another?</label>
+        <textarea id="posttest-sentences" placeholder="e.g., For happy sentences I liked X, but for other sentences I preferred Y..."></textarea>
+      </div>
+
+      <div class="error-msg" id="posttest-error" style="margin-bottom:16px;">Please complete both multiple-choice questions (1 and 2) before continuing.</div>
+      <button class="btn" onclick="submitPostTest()">Finish and Complete →</button>
+    </div>
+  </div>
+
+  <div class="screen" id="screen-end">
+    <div class="card">
+      <div class="end-icon">✓</div>
+      <div class="label">Complete</div>
+      <h1>Thank you!</h1>
+      <p>You have completed all trials and the questionnaire. Please download your results file and hand it to the researcher.</p>
+      <br>
+      <button class="btn" onclick="downloadData()">Download results</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─── STIMULI CONFIGURATION (9 SENTENCES FROM MATRIX IMAGES MATCHED TO FOLDER FILES) ───
+
+const MESSAGES = [
+  // POSITIVE VECTORS
+  { id: 'happy_birthday', category: 'positive', display: 'Happy birthday! 🙂', audio: { a: 'a_happy_birthday.wav', b_burst: 'vb_joy.m4a', b_prosodic: 'bc_happy_birthday.mp3' }},
+  { id: 'finally_friday', category: 'positive', display: 'Finally Friday! 🙂', audio: { a: 'a_finally_friday.wav', b_burst: 'vb_joy.m4a', b_prosodic: 'bc_finally_friday.mp3' }},
+  { id: 'help', category: 'positive', display: 'Thank you for your help today! 🙂', audio: { a: 'a_help.wav', b_burst: 'vb_joy.m4a', b_prosodic: 'bc_help.mp3' }},
+
+  // PRAGMATIC INVERSIONS / SARCASM
+  { id: 'wifi', category: 'sarcasm', display: 'Oh great, the WiFi is down again 🙂', audio: { a: 'a_wifi.wav', b_burst: 'vb_joy.m4a', b_prosodic: 'b_wifi.mp3', c_burst: 'vb_annoy.m4a', c_prosodic: 'c_wifi.mp3' }},
+  { id: 'monday', category: 'sarcasm', display: 'Oh great, another Monday 🙂', audio: { a: 'a_monday.wav', b_burst: 'vb_joy.m4a', b_prosodic: 'b_monday.mp3', c_burst: 'vb_annoy.m4a', c_prosodic: 'c_monday.mp3' }},
+  { id: 'alarm', category: 'sarcasm', display: "Wonderful, my alarm didn't go off 🙂", audio: { a: 'a_alarm.wav', b_burst: 'vb_joy.m4a', b_prosodic: 'b_alarm.mp3', c_burst: 'vb_annoy.m4a', c_prosodic: 'c_alarm.mp3' }},
+
+  // CONVERSATIONAL MITIGATIONS / POLITE RESIGNED
+  { id: 'fine', category: 'polite', display: "No worries, it's fine 🙂", audio: { a: 'a_fine.wav', b_burst: 'vb_joy.m4a', b_prosodic: 'b_fine.mp3', c_burst: 'vb_resign.m4a', c_prosodic: 'c_fine.mp3' }},
+  { id: 'feedback', category: 'polite', display: 'Thanks for the feedback 🙂', audio: { a: 'a_feedback.wav', b_burst: 'vb_joy.m4a', b_prosodic: 'b_feedback.mp3', c_burst: 'vb_resign.m4a', c_prosodic: 'c_feedback.mp3' }},
+  { id: 'best', category: 'polite', display: 'Great job on the presentation 🙂', audio: { a: 'a_best.wav', b_burst: 'vb_joy.m4a', b_prosodic: 'b_best.mp3', c_burst: 'vb_resign.m4a', c_prosodic: 'c_best.mp3' }}
+];
+
+const EMOTIONS_CONFIG = [
+  { key: 'friendly', label: 'Friendly', desc: 'The sender wanted to build rapport, be polite, or be supportive.' },
+  { key: 'annoyed', label: 'Annoyed', desc: 'The sender wanted to express active irritation, impatience, or frustration.' },
+  { key: 'sarcastic', label: 'Sarcastic', desc: 'The sender wanted to use irony or mockery (saying one thing but meaning the opposite).' }
+];
+
+// ─── RUNTIME STATE ────────────────────────────────────────────────────────────
+
+let participantData = {};
+let responses = [];
+let postTestData = {};
+let trialQueue = [];
+let currentTrialIndex = 0;
+let currentTrial = null;
+let audioPlayed = false;
+
+// ─── SHUFFLE UTILITY ──────────────────────────────────────────────────────────
+
+function shuffleArray(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ─── UX ROUTING ───────────────────────────────────────────────────────────────
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+}
+
+function showDemographics() {
+  showScreen('demographics');
+}
+
+function startStudy() {
+  const age = document.getElementById('demo-age').value;
+  const gender = document.getElementById('demo-gender').value;
+  const emoji = document.getElementById('demo-emoji').value;
+  const language = document.getElementById('demo-language').value;
+
+  if (!age || !gender || !emoji || !language) {
+    document.getElementById('demo-error').style.display = 'block';
+    return;
+  }
+
+  participantData = {
+    id: 'P_' + Date.now(),
+    age, gender, emojiFrequency: emoji, nativeLanguage: language,
+    timestamp: new Date().toISOString()
+  };
+
+  buildPerfect24TrialQueue();
+  showScreen('trial');
+  loadTrial();
+}
+
+// ─── NON-DUPLICATIVE EXPERIMENTAL MATRIX COMPILATION (TARGET: EXACTLY 24) ─────
+
+function buildPerfect24TrialQueue() {
+  trialQueue = [];
+
+  MESSAGES.forEach(msg => {
+    // 1. Condition A (Standard control)
+    trialQueue.push({ message: msg, condition: 'A' });
+
+    // 2. Condition B (Variant 1)
+    trialQueue.push({ message: msg, condition: 'B' });
+
+    // 3. Condition C is only evaluated if distinct files exist (Sarcasm + Polite rows)
+    if (msg.category === 'sarcasm' || msg.category === 'polite') {
+      trialQueue.push({ message: msg, condition: 'C' });
+    }
+  });
+
+  // Math confirmation: 9 in A + 9 in B + 6 in C = exactly 24 trials
+  trialQueue = shuffleArray(trialQueue);
+}
+
+// ─── LOADING MATRIX INTERACTIVE ROW FRAMES ────────────────────────────────────
+
+function loadTrial() {
+  if (currentTrialIndex >= trialQueue.length) {
+    showScreen('posttest');
+    return;
+  }
+
+  currentTrial = trialQueue[currentTrialIndex];
+  audioPlayed = false;
+
+  const total = trialQueue.length;
+  document.getElementById('progress-fill').style.width = ((currentTrialIndex / total) * 100) + '%';
+  document.getElementById('trial-counter').textContent = `Trial ${currentTrialIndex + 1} of ${total}`;
+
+  document.getElementById('step-questions-block').style.display = 'none';
+  document.getElementById('trial-error').style.display = 'none';
+  document.getElementById('qualitative-comment').value = '';
+
+  const playBtn = document.getElementById('play-btn');
+  playBtn.classList.remove('played', 'playing');
+  document.getElementById('play-label').textContent = 'Play audio';
+  document.getElementById('audio-status').textContent = '';
+
+  if (currentTrial.condition === 'A') {
+    document.getElementById('audio-instruction-label').textContent = "Listen to the basic screen reader audio output:";
+  } else {
+    document.getElementById('audio-instruction-label').textContent = "Listen to the assisted emotional screen reader output:";
+  }
+
+  generateDynamicLikertMatrix();
+  updateStepDots(0, 2);
+}
+
+function updateStepDots(step, total) {
+  const container = document.getElementById('step-dots');
+  container.innerHTML = '';
+  for (let i = 0; i < total; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'step-dot' + (i < step ? ' done' : i === step ? ' active' : '');
+    container.appendChild(dot);
+  }
+}
+
+function generateDynamicLikertMatrix() {
+  const container = document.getElementById('matrix-container');
+  container.innerHTML = '';
+
+  const shuffledEmotions = shuffleArray(EMOTIONS_CONFIG);
+
+  shuffledEmotions.forEach(emo => {
+    const rowBlock = document.createElement('div');
+    rowBlock.className = 'likert-row-block';
+
+    rowBlock.innerHTML = `
+      <div class="question-label">${emo.label}</div>
+      <div class="question-desc">${emo.desc}</div>
+      <div class="likert-scale" id="scale_wrap_${emo.key}">
+        <div class="likert-label">Strongly Disagree</div>
+        <div class="likert-options">
+          ${[1, 2, 3, 4, 5, 6, 7].map(num => `
+            <label class="likert-option">
+              <input type="radio" name="emo_${emo.key}" value="${num}">
+              ${num}
+            </label>
+          `).join('')}
+        </div>
+        <div class="likert-label right">Strongly Agree</div>
+      </div>
+      <div class="cannot-tell-container">
+        <label>
+          <input type="checkbox" id="cannot_tell_${emo.key}" onchange="toggleLikertRow('${emo.key}')">
+          I cannot tell / Unsure
+        </label>
+      </div>
+    `;
+    container.appendChild(rowBlock);
+  });
+}
+
+function toggleLikertRow(emotionKey) {
+  const checkbox = document.getElementById(`cannot_tell_${emotionKey}`);
+  const scaleWrap = document.getElementById(`scale_wrap_${emotionKey}`);
+  const radios = document.querySelectorAll(`input[name="emo_${emotionKey}"]`);
+
+  if (checkbox.checked) {
+    scaleWrap.classList.add('disabled');
+    radios.forEach(radio => radio.checked = false);
+  } else {
+    scaleWrap.classList.remove('disabled');
+  }
+}
+
+// ─── SYNTHESIS AUDIO TIMING LOOPS ─────────────────────────────────────────────
+
+const PROSODIC_VOLUME = 0.6;
+const BURST_PROSODIC_GAP = 80;
+const PROSODIC_RATE = 1.3;
+const SCREEN_READER_RATE = 1.4;
+
+function executePlayback() {
+  const msg = currentTrial.message;
+  const cond = currentTrial.condition;
+  const playBtn = document.getElementById('play-btn');
+  const statusEl = document.getElementById('audio-status');
+
+  playBtn.classList.add('playing');
+  playBtn.classList.remove('played');
+  // document.getElementById('play-label').textContent = 'Playing...';
+
+  if (cond === 'A') {
+    // statusEl.textContent = 'Streaming standard output pipeline...';
+    const audioA = new Audio(msg.audio.a);
+    audioA.playbackRate = SCREEN_READER_RATE;
+    audioA.onerror = () => {
+      statusEl.textContent = 'Notice: Missing standard file "' + msg.audio.a + '". Auto-skipping to scoring profile for test convenience.';
+      finalizeAudioState();
+    };
+    audioA.play().catch(e => {
+      finalizeAudioState();
+    });
+
+    audioA.onended = () => { finalizeAudioState(); };
+  } else {
+    // statusEl.textContent = 'Streaming localized burst parameters...';
+    const burstFile = cond === 'B' ? msg.audio.b_burst : msg.audio.c_burst;
+    const prosodicFile = cond === 'B' ? msg.audio.b_prosodic : msg.audio.c_prosodic;
+
+    const burst = new Audio(burstFile);
+    burst.volume = 1.0;
+
+    burst.onerror = () => { statusEl.textContent = 'Vocal burst file not found: ' + burstFile; playBtn.classList.remove('playing'); };
+    burst.play().catch(e => { statusEl.textContent = 'Audio playback blocked.'; playBtn.classList.remove('playing'); });
+
+    burst.onended = () => {
+      // statusEl.textContent = 'Modulating synthesized track stream...';
+      setTimeout(() => {
+        const prosodic = new Audio(prosodicFile);
+        prosodic.volume = PROSODIC_VOLUME;
+        prosodic.playbackRate = PROSODIC_RATE;
+        prosodic.onerror = () => { statusEl.textContent = 'Prosodic item file not found: ' + prosodicFile; playBtn.classList.remove('playing'); };
+        prosodic.play().catch(e => { statusEl.textContent = 'Prosody tracking error.'; playBtn.classList.remove('playing'); });
+
+        prosodic.onended = () => { finalizeAudioState(); };
+      }, BURST_PROSODIC_GAP);
+    };
+  }
+}
+
+function finalizeAudioState() {
+  const playBtn = document.getElementById('play-btn');
+
+  playBtn.classList.remove('playing');
+  playBtn.classList.add('played');
+  document.getElementById('play-label').textContent = 'Play again';
+
+  audioPlayed = true;
+  document.getElementById('step-questions-block').style.display = 'block';
+  updateStepDots(1, 2);
+}
+
+// ─── METRIC DATA TRACKING PACKETS ─────────────────────────────────────────────
+
+function submitTrialData() {
+  let complete = true;
+  let valuesMap = {};
+
+  EMOTIONS_CONFIG.forEach(emo => {
+    const selectedRadio = document.querySelector(`input[name="emo_${emo.key}"]:checked`);
+    const cannotTellCheck = document.getElementById(`cannot_tell_${emo.key}`);
+
+    if (cannotTellCheck && cannotTellCheck.checked) {
+      valuesMap[emo.key] = '0';
+    } else if (selectedRadio) {
+      valuesMap[emo.key] = selectedRadio.value;
+    } else {
+      complete = false;
+    }
+  });
+
+  if (!complete) {
+    document.getElementById('trial-error').style.display = 'block';
+    return;
+  }
+  document.getElementById('trial-error').style.display = 'none';
+
+  const userComment = document.getElementById('qualitative-comment').value;
+
+  responses.push({
+    participantId: participantData.id,
+    messageId: currentTrial.message.id,
+    messageCategory: currentTrial.message.category,
+    condition: currentTrial.condition,
+    trialIndex: currentTrialIndex,
+
+    friendly: valuesMap['friendly'],
+    annoyed: valuesMap['annoyed'],
+    sarcastic: valuesMap['sarcastic'],
+    textComment: userComment
+  });
+
+  currentTrialIndex++;
+  loadTrial();
+}
+
+// ─── POST-TEST SUBMISSION ROUTINE ─────────────────────────────────────────────
+
+function submitPostTest() {
+  const selectedPref = document.querySelector('input[name="posttest-pref"]:checked');
+  if (!selectedPref) {
+    document.getElementById('posttest-error').style.display = 'block';
+    return;
+  }
+  document.getElementById('posttest-error').style.display = 'none';
+
+  postTestData = {
+    preference: selectedPref.value,
+    whyText: document.getElementById('posttest-why').value,
+    sentenceText: document.getElementById('posttest-sentences').value
+  };
+
+  showScreen('end');
+}
+
+// ─── FILE EXPORT DATA PIPELINE (UPDATED WITH POST-TEST COLUMNS) ───────────────
+
+function downloadData() {
+  const headers = [
+    'participantId', 'age', 'gender', 'emojiFrequency', 'nativeLanguage',
+    'messageId', 'messageCategory', 'condition', 'trialIndex',
+    'score_friendly', 'score_annoyed', 'score_sarcastic', 'trialComment',
+    'posttestPreference', 'posttestWhy', 'posttestSentenceComments', 'timestamp'
+  ];
+
+  const rows = responses.map(r => [
+    participantData.id,
+    participantData.age,
+    participantData.gender,
+    participantData.emojiFrequency,
+    participantData.nativeLanguage,
+    r.messageId,
+    r.messageCategory,
+    r.condition,
+    r.trialIndex,
+    r.friendly,
+    r.annoyed,
+    r.sarcastic,
+    r.textComment,
+    postTestData.preference || '',
+    postTestData.whyText || '',
+    postTestData.sentenceText || '',
+    participantData.timestamp
+  ]);
+
+  const csvContent = [headers, ...rows].map(r =>
+    r.map(v => '"' + String(v).replace(/"/g, '""').replace(/\n/g, ' ') + '"').join(',')
+  ).join('\n');
+
+  const blob = new Blob([csvContent], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const downloadAnchor = document.createElement('a');
+  downloadAnchor.href = url;
+  downloadAnchor.download = `${participantData.id}_finalized_study_data.csv`;
+  downloadAnchor.click();
+  URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
