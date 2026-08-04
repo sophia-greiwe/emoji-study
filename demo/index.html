@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Emoji Sonification — Listen</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #f5f4f0;
+    --card: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6b6b6b;
+    --border: #e0ddd6;
+    --accent: #2a2a2a;
+    --a: #b0b0aa;
+    --b: #6e6e68;
+    --c: #78c850;
+    --play-bg: #f0ede6;
+    --radius: 12px;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 22px 16px 32px;
+    display: flex;
+    justify-content: center;
+  }
+  .container { width: 100%; max-width: 640px; }
+
+  header { margin-bottom: 18px; }
+  .kicker {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  h1 { font-size: 21px; font-weight: 600; line-height: 1.25; margin-bottom: 8px; }
+  .intro { font-size: 13px; color: var(--muted); line-height: 1.55; }
+
+  .legend {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin: 12px 0 4px;
+    font-size: 11.5px;
+    font-family: var(--mono);
+  }
+  .legend span { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .dot.a { background: var(--a); }
+  .dot.b { background: var(--b); }
+  .dot.c { background: var(--c); }
+
+  .cat {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 20px 0 6px;
+  }
+
+  /* One bordered block per theme */
+  .theme-block {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+
+  .cat-note {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+    padding: 10px 14px;
+    background: #efece5;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* One message + its buttons on a single line */
+  .msg-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .msg-row:last-child { border-bottom: none; }
+
+  .msg-text {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  .btn-row { display: flex; gap: 6px; flex-shrink: 0; }
+
+  .cond-btn {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: var(--play-bg);
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    transition: all 0.15s;
+  }
+  .cond-btn:hover { border-color: #bbb; filter: brightness(1.05); }
+  .cond-btn[data-cond="A"] { background: var(--a); color: #333; }
+  .cond-btn[data-cond="A"] .ico {
+    border-color: transparent transparent transparent #333;
+  }
+  .cond-btn[data-cond="A"].playing .ico { background: #333; }
+  .cond-btn[data-cond="B"] { background: var(--b); }
+  .cond-btn[data-cond="C"] { background: var(--c); }
+  .cond-btn.playing {
+    outline: 2px solid #e0a800;
+    outline-offset: 1px;
+  }
+  .cond-btn .ico {
+    width: 0; height: 0; border-style: solid;
+    border-width: 5px 0 5px 8px;
+    border-color: transparent transparent transparent #fff;
+    margin-left: 2px;
+  }
+  .cond-btn.playing .ico {
+    border: none; width: 9px; height: 9px; background: #fff;
+    border-radius: 1px; margin-left: 0;
+  }
+  .cond-btn .clabel {
+    position: absolute;
+    bottom: 2px;
+    right: 3px;
+    font-size: 8px;
+    opacity: 0.85;
+  }
+
+  @media (max-width: 460px) {
+    .msg-row { gap: 8px; padding: 9px 11px; }
+    .cond-btn { width: 36px; height: 36px; }
+    .msg-text { font-size: 13px; }
+  }
+
+  footer {
+    margin-top: 32px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.6;
+    text-align: center;
+    font-family: var(--mono);
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Emoji Sonification - Demo</h1>
+    <p class="intro">
+      Tap a button to hear the sounds from the study.
+    </p>
+    <div class="legend">
+      <span><span class="dot a"></span>A · Baseline</span>
+      <span><span class="dot b"></span>B · Emoji-based</span>
+      <span><span class="dot c"></span>C · Message-based</span>
+    </div>
+  </header>
+
+  <div id="board"></div>
+
+  <!-- <footer>Audio reproduced at study settings · headphones recommended</footer> -->
+</div>
+
+<script>
+// ─── Stimuli (mirrors the study) ────────────────────────────────────────────
+const MESSAGES = [
+  { id:'happy_birthday', category:'Positive', display:'Happy birthday! 🙂',
+    a:'a_happy_birthday.wav', b_burst:'vb_joy.m4a', b_prosodic:'bc_happy_birthday.mp3',
+    c_burst:'vb_joy.m4a', c_prosodic:'bc_happy_birthday.mp3' },
+  { id:'finally_friday', category:'Positive', display:'Finally Friday! 🙂',
+    a:'a_finally_friday.wav', b_burst:'vb_joy.m4a', b_prosodic:'bc_finally_friday.mp3',
+    c_burst:'vb_joy.m4a', c_prosodic:'bc_finally_friday.mp3' },
+  { id:'help', category:'Positive', display:'Thank you for your help today! 🙂',
+    a:'a_help.wav', b_burst:'vb_joy.m4a', b_prosodic:'bc_help.mp3',
+    c_burst:'vb_joy.m4a', c_prosodic:'bc_help.mp3' },
+
+  { id:'wifi', category:'Ambiguous / Sarcasm', display:'Oh great, the WiFi is down again 🙂',
+    a:'a_wifi.wav', b_burst:'vb_joy.m4a', b_prosodic:'b_wifi.mp3', c_burst:'vb_annoy.m4a', c_prosodic:'c_wifi.mp3' },
+  { id:'monday', category:'Ambiguous / Sarcasm', display:'Oh great, another Monday 🙂',
+    a:'a_monday.wav', b_burst:'vb_joy.m4a', b_prosodic:'b_monday.mp3', c_burst:'vb_annoy.m4a', c_prosodic:'c_monday.mp3' },
+  { id:'alarm', category:'Ambiguous / Sarcasm', display:"Wonderful, my alarm didn't go off 🙂",
+    a:'a_alarm.wav', b_burst:'vb_joy.m4a', b_prosodic:'b_alarm.mp3', c_burst:'vb_annoy.m4a', c_prosodic:'c_alarm.mp3' },
+
+  { id:'fine', category:'Ambiguous / Polite', display:"No worries, it's fine 🙂",
+    a:'a_fine.wav', b_burst:'vb_joy.m4a', b_prosodic:'b_fine.mp3', c_burst:'vb_resign.m4a', c_prosodic:'c_fine.mp3' },
+  { id:'feedback', category:'Ambiguous / Polite', display:'Thanks for the feedback 🙂',
+    a:'a_feedback.wav', b_burst:'vb_joy.m4a', b_prosodic:'b_feedback.mp3', c_burst:'vb_resign.m4a', c_prosodic:'c_feedback.mp3' },
+  { id:'best', category:'Ambiguous / Polite', display:'Great job on the presentation 🙂',
+    a:'a_best.wav', b_burst:'vb_joy.m4a', b_prosodic:'b_best.mp3', c_burst:'vb_resign.m4a', c_prosodic:'c_best.mp3' },
+];
+
+// ─── Study playback constants ───────────────────────────────────────────────
+const SCREEN_READER_RATE = 1.4;
+const PROSODIC_RATE = 1.3;
+const PROSODIC_VOLUME = 0.6;
+const BURST_PROSODIC_GAP = 80;
+
+// Where files live. Put baked/ single files OR the raw study files here.
+const AUDIO_DIR = 'audio/';
+
+let currentAudios = [];
+let currentBtn = null;
+
+function stopCurrent() {
+  currentAudios.forEach(a => { try { a.pause(); a.currentTime = 0; } catch(e){} });
+  currentAudios = [];
+  if (currentBtn) currentBtn.classList.remove('playing');
+  currentBtn = null;
+}
+
+// Try a baked single file first (e.g. audio/monday_B.mp3). If it 404s, fall
+// back to live layering of the raw study files — same result either way.
+function play(msg, cond, btn) {
+  stopCurrent();
+  btn.classList.add('playing');
+  currentBtn = btn;
+
+  // For positive messages, C is identical to B by definition, so reuse B's
+  // baked file (the bake script only produces <id>_B.mp3 for positives).
+  let bakedCond = cond;
+  if (cond === 'C' && msg.category === 'Positive') bakedCond = 'B';
+
+  const baked = new Audio(AUDIO_DIR + msg.id + '_' + bakedCond + '.mp3');
+  currentAudios = [baked];
+  baked.onended = () => stopCurrent();
+  baked.onerror = () => { currentAudios = []; playLive(msg, cond, btn); };
+  baked.play().catch(() => { currentAudios = []; playLive(msg, cond, btn); });
+}
+
+function playLive(msg, cond, btn) {
+  if (cond === 'A') {
+    const a = new Audio(AUDIO_DIR + msg.a);
+    a.playbackRate = SCREEN_READER_RATE;
+    currentAudios = [a];
+    a.onended = () => stopCurrent();
+    a.onerror = () => stopCurrent();
+    a.play().catch(() => stopCurrent());
+    return;
+  }
+  const burstFile    = cond === 'B' ? msg.b_burst    : msg.c_burst;
+  const prosodicFile = cond === 'B' ? msg.b_prosodic : msg.c_prosodic;
+
+  const burst = new Audio(AUDIO_DIR + burstFile);
+  burst.volume = 1.0;
+  currentAudios = [burst];
+  burst.onerror = () => stopCurrent();
+  burst.play().catch(() => stopCurrent());
+  burst.onended = () => {
+    setTimeout(() => {
+      const pros = new Audio(AUDIO_DIR + prosodicFile);
+      pros.volume = PROSODIC_VOLUME;
+      pros.playbackRate = PROSODIC_RATE;
+      currentAudios.push(pros);
+      pros.onended = () => stopCurrent();
+      pros.onerror = () => stopCurrent();
+      pros.play().catch(() => stopCurrent());
+    }, BURST_PROSODIC_GAP);
+  };
+}
+
+// ─── Category notes ─────────────────────────────────────────────────────────
+const CATEGORY_NOTES = {
+  'Positive': 'For genuinely positive messages, the emoji matches the intent, so the emoji-based voice (B) and the message-based voice (C) are identical by definition.'
+};
+
+// ─── Build the board ────────────────────────────────────────────────────────
+const board = document.getElementById('board');
+let currentBlock = null;
+let lastCat = null;
+
+MESSAGES.forEach(msg => {
+  if (msg.category !== lastCat) {
+    const h = document.createElement('div');
+    h.className = 'cat';
+    h.textContent = msg.category;
+    board.appendChild(h);
+
+    currentBlock = document.createElement('div');
+    currentBlock.className = 'theme-block';
+    board.appendChild(currentBlock);
+
+    // if (CATEGORY_NOTES[msg.category]) {
+    //   const note = document.createElement('div');
+    //   note.className = 'cat-note';
+    //   note.textContent = CATEGORY_NOTES[msg.category];
+    //   currentBlock.appendChild(note);
+    // }
+    lastCat = msg.category;
+  }
+
+  const rowEl = document.createElement('div');
+  rowEl.className = 'msg-row';
+
+  const t = document.createElement('div');
+  t.className = 'msg-text';
+  t.textContent = msg.display;
+  rowEl.appendChild(t);
+
+  const btnRow = document.createElement('div');
+  btnRow.className = 'btn-row';
+
+  const conds = msg.c_prosodic ? ['A','B','C'] : ['A','B'];
+  conds.forEach(cond => {
+    const btn = document.createElement('button');
+    btn.className = 'cond-btn';
+    btn.dataset.cond = cond;
+    const titles = { A:'Baseline (plain screen reader)', B:'Emoji-based', C:'Message-based' };
+    btn.title = titles[cond];
+    btn.innerHTML = `<span class="ico"></span><span class="clabel">${cond}</span>`;
+    btn.onclick = () => {
+      if (currentBtn === btn) { stopCurrent(); return; }
+      play(msg, cond, btn);
+    };
+    btnRow.appendChild(btn);
+  });
+
+  rowEl.appendChild(btnRow);
+  currentBlock.appendChild(rowEl);
+});
+
+</script>
+</body>
+</html>
